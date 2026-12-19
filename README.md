@@ -241,7 +241,7 @@ localdive has four local parts. Each one is swappable, and you can use any subse
   </picture>
 </p>
 
-1. **Voice, optional:** VoxCPM provides speech and voice cloning. The lighter sherpa-onnx path uses Kokoro or Piper to speak and Moonshine to listen. You can type instead.
+1. **Voice, optional:** sherpa-onnx listens with Moonshine and speaks with Kokoro or Piper by default. VoxCPM is an optional engine that adds voice cloning. You can type instead.
 2. **Deixis, the clicker and pointer:** sees the screen and points at or clicks the target.
 3. **Decision model:** picks each action. Choose Deem-4B for English, Karar-4B for Turkish, Wähler-4B for German, a stock Qwen model or another model with logprobs.
 4. **Language model, optional:** writes spoken or written answers, text to type and assistant replies.
