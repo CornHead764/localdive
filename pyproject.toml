@@ -102,7 +102,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://localdive.mertkayacs.com"
+Homepage = "https://localdive.info"
 Source = "https://github.com/EschatiaLabs/localdive"
 Issues = "https://github.com/EschatiaLabs/localdive/issues"
 Changelog = "https://github.com/EschatiaLabs/localdive/blob/main/CHANGELOG.md"

@@ -4,7 +4,7 @@ This package gives Hermes Agent the localdive tools: see the screen, find an ele
 scroll, open apps, point, speak and listen. It starts `localdive mcp` on your machine and contains no code of its
 own. The models run where you configured them, by default on the same machine. Windows, macOS and Linux.
 
-- Product: https://localdive.mertkayacs.com
+- Product: https://localdive.info
 - Source: https://github.com/EschatiaLabs/localdive
 - License: Apache-2.0
 

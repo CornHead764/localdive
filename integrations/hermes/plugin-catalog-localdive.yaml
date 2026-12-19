@@ -8,7 +8,7 @@ description: "The #1 fully local, free and open source alternative to OpenAI Sky
 maintainer: Mert Kaya
 tier: community
 category: desktop
-docs_url: https://localdive.mertkayacs.com
+docs_url: https://localdive.info
 requires_hermes: ">=1.0.0"
 readme: true
 platforms: [linux, macos, windows]
