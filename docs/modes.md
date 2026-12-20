@@ -33,6 +33,13 @@ Do mode can choose these actions:
 
 The default limit is 25 steps. Change `max_steps` in the [configuration](configuration.md).
 
+To move a window on the current monitor, say “Move this window left” or name the window
+and give a distance. LocalDive drags the visible title bar and checks that the window moved.
+
+```sh
+localdive do "Move the Files window right by 200 pixels"
+```
+
 ## Route a request with `run`
 
 `localdive run` makes one decision before starting work. The router chooses `act`, `show`, `answer` or `ask`, then localdive follows that route:
