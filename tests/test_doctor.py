@@ -241,7 +241,7 @@ def test_memory_is_what_the_server_kept(
 
 
 def run_doctor(monkeypatch: pytest.MonkeyPatch, *options: str, **parts: Any) -> Any:
-    monkeypatch.setattr(cli, "_system_checks", lambda: iter(()))
+    monkeypatch.setattr(cli, "_system_checks", lambda **_: iter(()))
     monkeypatch.setattr(cli, "_overlay_check", lambda: doctor.Check("Overlay", "ok", "Qt starts"))
     monkeypatch.setattr(cli, "load_config", lambda: profile_config("balanced"))
     models = ["qwen3.5:4b"]

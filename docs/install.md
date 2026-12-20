@@ -106,7 +106,17 @@ Use a standard PowerShell window for ordinary work. Windows blocks input to an e
 
 X11 is fully supported. Make sure `DISPLAY` is set and run localdive inside the graphical session.
 
-Wayland has input and capture limits in this release. Use an X11 session or XWayland. `localdive doctor` shows a `Display` note in a Wayland session. Native portal and ydotool backends are planned in [ROADMAP.md](../ROADMAP.md).
+On KDE Plasma or GNOME Wayland, install the GStreamer command-line tools, base video plugins and
+PipeWire source plugin. Run `localdive config edit` and add `wayland_portal = true` at the top of the
+file, before any `[section]`. Start with `localdive doctor --quick`. Your desktop asks you to share
+a screen and grant keyboard and pointer access. LocalDive uses that grant until the process ends
+or you stop sharing. Then try a task in a disposable window with `localdive do`.
+
+This experimental backend uses visual grounding. LocalDive's window list, pointer takeover and
+desktop-wide shortcuts have limited support on Wayland. Stop a task from the overlay or with
+Ctrl+C in the terminal where you started it. X11 remains the default. See
+[Wayland troubleshooting](troubleshooting.md#check-a-native-wayland-session-from-a-source-checkout)
+for the standalone portal check.
 
 On a headless machine, the doctor reports `No display detected`. Install and configure a desktop session before using screen or input tools.
 

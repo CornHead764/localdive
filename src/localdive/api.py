@@ -1,3 +1,4 @@
+import atexit
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
@@ -24,8 +25,9 @@ from localdive.events import EventBus
 from localdive.grounding.ensemble import DEFAULT_AGREE_PX, EnsembleGrounder
 from localdive.grounding.grounder import VLMLocator, adapter_for
 from localdive.interfaces import STT, TTS, Actuator, Brain, Grounder, Overlay, Point, Screen, Shot
+from localdive.linux_session import use_portal
 from localdive.perception.screen import MSSScreen, downscale, png_base64
-from localdive.perception.windows import Window, WindowSource, make_windows
+from localdive.perception.windows import NoWindows, Window, WindowSource, make_windows
 from localdive.providers import make_brain
 from localdive.report import logged_run
 from localdive.safety.killswitch import KillSwitch
@@ -34,6 +36,7 @@ from localdive.safety.takeover import TakeoverWatcher
 
 if TYPE_CHECKING:
     from localdive.voice.setup import VoiceSetup
+    from localdive.wayland import PortalDesktop
 
 
 class _UnavailableGrounder:
@@ -42,6 +45,8 @@ class _UnavailableGrounder:
 
 
 class Runtime:
+    portal: "PortalDesktop | None"
+
     def __init__(
         self,
         config: dict[str, Any],
@@ -61,10 +66,21 @@ class Runtime:
         windows: WindowSource | None = None,
     ) -> None:
         self.config = config
-        self.windows = windows or make_windows()
         self.bus = bus or EventBus()
         self.stop = stop or KillSwitch()
         pinned = int(config.get("monitor") or 0) or None
+        self.portal = None
+        if screen is None and use_portal(config.get("wayland_portal") is True):
+            from localdive.a11y.base import NullSource
+            from localdive.wayland import PortalDesktop
+
+            self.portal = PortalDesktop(pinned)
+            atexit.register(self.close)
+            note = "The Wayland portal provides screen pixels and input, with no window list"
+            screen = self.portal
+            windows = windows or NoWindows(note)
+            elements = elements or NullSource(note)
+        self.windows = windows or make_windows()
         self.screen = screen or MSSScreen(monitor=pinned)
         self.overlay = overlay
         self.tts = tts
@@ -82,8 +98,18 @@ class Runtime:
             from localdive.actions.input import PynputActuator
 
             speed = float(self.config.get("cursor_speed", 0.2))
-            self._actuator = PynputActuator(stop=self.stop, cursor_speed=speed)
+            if self.portal is not None:
+                from localdive.actions.wayland import WaylandInput
+
+                self._actuator = PynputActuator(WaylandInput(self.portal), stop=self.stop)
+            else:
+                self._actuator = PynputActuator(stop=self.stop, cursor_speed=speed)
         return self._actuator
+
+    def close(self) -> None:
+        if self.portal is not None:
+            self.portal.close()
+            atexit.unregister(self.close)
 
     def get_brain(self) -> Brain:
         if self._brain is None:
@@ -199,6 +225,8 @@ _task_confirmer: ContextVar[Callable[[str], bool] | None] = ContextVar(
 
 def configure(config: dict[str, Any]) -> None:
     global _config, _runtime
+    if _runtime is not None:
+        _runtime.close()
     _config = config
     _runtime = None
 
@@ -464,6 +492,8 @@ def route(request: str, context: str = "") -> str:
 def _watch_takeover(runtime: Runtime, mode: str) -> AbstractContextManager[Any]:
     """Pause the kill switch when the user moves the mouse during an active task."""
     if mode == "show" or runtime.config.get("dry_run") or not runtime.config.get("takeover", True):
+        return nullcontext()
+    if runtime.portal is not None:
         return nullcontext()
     if runtime._actuator is not None and not hasattr(runtime._actuator, "backend"):
         return nullcontext()

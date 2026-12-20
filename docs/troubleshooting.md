@@ -162,5 +162,7 @@ The portal grants control of the desktop during the check. Deny the prompt to ca
 The probe checks a fullscreen test field, clicks it and types eight random hexadecimal characters
 through RemoteDesktop. Only an exact match changes the colour checked in a fresh PipeWire frame.
 No frames are saved. There is no automatic retry. Report the desktop, input and capture results
-without sharing a screenshot. A pass applies only to this probe. Normal tasks still use the default
-backends shown by `localdive doctor`.
+without sharing a screenshot. To opt into the production portal backend, follow the
+[Wayland installation instructions](install.md#linux-display-sessions). `localdive doctor` reports
+the configured capture and input paths independently. An input grant confirms permission, while
+the standalone probe checks delivery to an app.

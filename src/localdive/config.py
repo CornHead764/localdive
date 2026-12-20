@@ -27,6 +27,7 @@ _DEFAULTS: dict[str, Any] = {
     "profile": "balanced",
     # 0: follow the monitor under the cursor; 1..N: pin capture and grounding to that monitor.
     "monitor": 0,
+    "wayland_portal": False,
     "max_side": 1280,
     "max_steps": 25,
     "planner": "decision",

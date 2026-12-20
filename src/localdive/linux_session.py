@@ -5,6 +5,7 @@ Many MCP clients start servers with a short list of variables, without DISPLAY a
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 NAMES = (
@@ -20,6 +21,10 @@ NO_DESKTOP = (
     "does not name one. Add DISPLAY to the env of localdive in the configuration of your MCP "
     "client. 'echo $DISPLAY' in a terminal prints its value."
 )
+
+
+def use_portal(enabled: bool) -> bool:
+    return enabled and sys.platform == "linux" and bool(os.environ.get("WAYLAND_DISPLAY"))
 
 
 def _session_manager() -> dict[str, str]:

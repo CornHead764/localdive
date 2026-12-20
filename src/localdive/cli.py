@@ -40,7 +40,7 @@ from localdive.install import (
     too_large,
 )
 from localdive.interfaces import Point
-from localdive.linux_session import NO_DESKTOP
+from localdive.linux_session import NO_DESKTOP, use_portal
 from localdive.overlay.compositor import x11_compositor_running
 from localdive.providers import OllamaClient, ProviderError
 from localdive.providers.detect import detect_runtimes
@@ -972,7 +972,7 @@ def _voice_checks(config: dict[str, Any]) -> Iterator[Check]:
         )
 
 
-def _system_checks() -> Iterator[Check]:
+def _system_checks(wayland_portal: bool = False) -> Iterator[Check]:
     supported = sys.platform in {"win32", "darwin", "linux"}
     yield Check(
         "System",
@@ -992,13 +992,18 @@ def _system_checks() -> Iterator[Check]:
             else:
                 name = "unknown compositor"
             access = "XWayland only" if os.environ.get("DISPLAY") else "no X display"
-            yield Check(
-                "Display",
-                "note",
-                f"Wayland ({name}). Default capture: MSS ({access}). "
-                f"Default input: pynput ({access}). Native control not verified.",
-                "Choose an X11 session at the login screen.",
-            )
+            if use_portal(wayland_portal):
+                yield Check(
+                    "Display", "note",
+                    f"Wayland ({name}). Capture: PipeWire. Input: RemoteDesktop.",
+                    "Approve screen sharing and input control in the desktop dialog.",
+                )
+            else:
+                yield Check(
+                    "Display", "note", f"Wayland ({name}). Default capture: MSS ({access}). "
+                    f"Default input: pynput ({access}). Native control is disabled.",
+                    "Enable wayland_portal in the configuration or use an X11 session.",
+                )
         elif os.environ.get("DISPLAY"):
             yield Check("Display", "ok", "X11")
             compositor = x11_compositor_running()
@@ -1063,17 +1068,22 @@ def _runtime_checks(config: dict[str, Any], quick: bool) -> Iterator[Check]:
 
 
 def doctor_checks(voice: bool = False, quick: bool = False) -> Iterator[Check]:
-    yield from _system_checks()
-    yield _overlay_check()
     try:
         config = load_config()
     except (OSError, ValueError) as error:
+        yield from _system_checks()
+        yield _overlay_check()
         yield _config_error(error)
         return
+    yield from _system_checks(wayland_portal=config.get("wayland_portal") is True)
+    yield _overlay_check()
     yield from _runtime_checks(config, quick)
     runtime = api.Runtime(config)
     print_events(runtime.bus, typer.echo)
-    yield from prove(runtime, models=not quick)
+    try:
+        yield from prove(runtime, models=not quick)
+    finally:
+        runtime.close()
     if voice:
         yield from _voice_checks(config)
     else:

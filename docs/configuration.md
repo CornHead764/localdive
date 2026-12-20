@@ -84,6 +84,7 @@ stop = "escape escape"
 | `max_steps` | Integer, `25` | Maximum agent steps for `localdive do`, and for MCP `run_task` when the client omits `max_steps` |
 | `cursor_speed` | Float, `0.2` | Seconds the mouse pointer takes to its target. `0` moves it at once |
 | `monitor` | Integer, `0` | Display used for screenshots and grounding. `0` follows the display under the cursor; `1` to `N` pins that display |
+| `wayland_portal` | Boolean, `false` | On Wayland, opt into the desktop portal for PipeWire capture and keyboard and pointer input. `monitor = 0` uses the first shared display view. When Plasma shares the workspace, display views are numbered by Plasma priority. |
 | `takeover` | Boolean, `true` | Pause the task automatically when you move the mouse and resume once still |
 | `dry_run` | Boolean, `false` | Plan actions without sending mouse or keyboard input |
 | `allow_risky` | Boolean, `false` | Allow actions that would otherwise need confirmation |

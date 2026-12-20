@@ -14,7 +14,7 @@ from platformdirs import user_data_dir
 from localdive import __version__
 from localdive.config import configured_secrets, redact_text
 from localdive.events import EventBus
-from localdive.linux_session import NO_DESKTOP
+from localdive.linux_session import NO_DESKTOP, use_portal
 
 _KINDS = (
     "step",
@@ -240,6 +240,9 @@ class RunLog:
             elif settings:
                 self.write(f"{role}: {settings}")
         self.write(f"planner: {config.get('planner')}, profile: {config.get('profile')}")
+        if use_portal(config.get("wayland_portal") is True):
+            self.write("Capture backend: PipeWire")
+            self.write("Input backend: XDG RemoteDesktop portal")
         self.write(f"Request: {goal}")
 
     def _hide(self, *texts: str) -> None:

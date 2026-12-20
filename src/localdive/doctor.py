@@ -41,7 +41,10 @@ def prove(runtime: Runtime, models: bool = True) -> Iterator[Check]:
     yield from _permissions()
     yield _attempt("Screenshot", lambda: _screenshot(runtime))
     yield _attempt("Controls of the front window", lambda: _controls(runtime))
-    yield _attempt("Mouse", lambda: _mouse(runtime))
+    if runtime.portal is None:
+        yield _attempt("Mouse", lambda: _mouse(runtime))
+    else:
+        yield _attempt("Wayland input", lambda: _portal_input(runtime))
     if models:
         yield from prove_models(runtime)
         return
@@ -161,6 +164,15 @@ def _controls(runtime: Runtime) -> Check:
         "note",
         f'"{title}" shows no controls to other programs: {snapshot.note or "no reason given"}. '
         "localdive uses the vision model there.",
+    )
+
+
+def _portal_input(runtime: Runtime) -> Check:
+    assert runtime.portal is not None
+    runtime.portal.ready()
+    return Check(
+        "Wayland input", "note", "RemoteDesktop granted pointer and keyboard access",
+        "Use the Wayland probe to verify input in a disposable window.",
     )
 
 
