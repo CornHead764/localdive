@@ -36,7 +36,7 @@ class FakeBrain:
         self.calls: list[tuple[list[dict], list[dict]]] = []
         self.vision = True
 
-    def step(self, messages: list[dict], tools: list[dict]) -> BrainReply:
+    def step(self, messages: list[dict], tools: list[dict], **_: Any) -> BrainReply:
         self.calls.append((messages, tools))
         return next(self.replies)
 
@@ -566,3 +566,48 @@ def test_agent_loop_confirms_type_text_with_enter_in_messenger() -> None:
     assert actuator.events == []
     assert overlay.prompts and "Allow type_text?" in overlay.prompts[0]
 
+
+
+def test_the_planner_can_drag_a_visible_handle_by_an_offset() -> None:
+    brain = FakeBrain([
+        native("drag", {"from_target": "handle", "offset": [40, -10]}),
+        native("done", {"summary": "Moved it"}),
+    ])
+    loop, actuator, _ = make_loop(brain, grounder=FakeGrounder([Point(10, 20)]))
+
+    assert loop.run("Give the left panel a little more room", max_steps=2).ok
+    assert actuator.events == [("drag", (10, 20), (50, 10))]
+
+
+def test_the_planner_reviews_a_relative_drag_before_applying_more_input() -> None:
+    calls = []
+
+    class RecordingExecutor:
+        step = 0
+
+        def run(self, command):
+            calls.append(command)
+            return StepResult(True, "Dragged the handle 40 pixels right.", changed=True)
+
+    brain = FakeBrain([
+        native("drag", {"from_target": "handle", "offset": [40, 0]}),
+        BrainReply('{"status": "done"}'),
+    ])
+    loop, _, _ = make_loop(brain)
+    loop.executor = RecordingExecutor()  # type: ignore[assignment]
+
+    assert loop.run("Give the left panel more room", max_steps=2).ok
+    assert [call.offset for call in calls] == [(40, 0)]
+    assert not brain.calls[1][1]
+
+
+@pytest.mark.parametrize("args", [
+    {"offset": [4.5, 5]}, {"offset": [100, 0]}, {"offset": [0, 0]},
+    {"offset": [1, 0], "to_target": "bottom"}, {},
+])
+def test_a_bad_drag_destination_does_not_send_input(args: dict[str, Any]) -> None:
+    brain = FakeBrain([native("drag", {"from_target": "handle", **args})])
+    loop, actuator, _ = make_loop(brain)
+
+    assert not loop.run("Adjust the panel", max_steps=1).ok
+    assert actuator.events == []

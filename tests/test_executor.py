@@ -1333,35 +1333,3 @@ def test_finder_rejects_empty_target_without_calling_vision_model(bench: Any) ->
     assert (result.ok, result.code) == (False, "not_found")
     assert desk.desktop.looks == []
     assert desk.desktop.input() == []
-
-
-@pytest.mark.parametrize("portal", [False, True])
-def test_moves_a_window_by_its_title_bar(bench: Any, monkeypatch: pytest.MonkeyPatch, portal: bool):
-    pane = Pane(1, "Practice App", box=(250, 120, 300, 200))
-    used = bench(pane, tree=not portal)
-    desktop = used.desktop
-    if portal:
-        monkeypatch.setattr(desktop, "windows", lambda: [])
-        monkeypatch.setattr(desktop, "target", lambda: None)
-    moves = []
-
-    def locate(_shot, query, _window=None):
-        assert "draggable title bar" in query and "Practice App" in query
-        return Point(pane.box[0] + 100, pane.box[1] + 10)
-
-    def drag(start, end):
-        moves.append((start, end))
-        x, y, w, h = pane.box
-        pane.box = (x + end[0] - start[0], y + end[1] - start[1], w, h)
-
-    monkeypatch.setattr(desktop, "locate", locate)
-    monkeypatch.setattr(desktop, "drag", drag)
-    used.policy = SafetyPolicy(dry_run=True)
-    preview = used.one("Move the Practice App window left by 110 pixels")
-    assert preview.ok and "Would move" in preview.summary
-    assert not moves
-    used.policy = SafetyPolicy()
-    moved = used.one("Move the Practice App window left by 110 pixels")
-    assert moved.ok and moved.changed
-    assert pane.box == (140, 120, 300, 200)
-    assert moves == [((350, 130), (240, 130))]

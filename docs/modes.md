@@ -33,13 +33,6 @@ Do mode can choose these actions:
 
 The default limit is 25 steps. Change `max_steps` in the [configuration](configuration.md).
 
-To move a window on the current monitor, say “Move this window left” or name the window
-and give a distance. LocalDive drags the visible title bar and checks that the window moved.
-
-```sh
-localdive do "Move the Files window right by 200 pixels"
-```
-
 ## Route a request with `run`
 
 `localdive run` makes one decision before starting work. The router chooses `act`, `show`, `answer` or `ask`, then localdive follows that route:
@@ -104,6 +97,11 @@ In the LLM planner, each typing attempt ends the current action batch. localdive
 captures a fresh screenshot and replans the remaining actions before continuing.
 This also applies after a typing error, since some text may already have reached
 the field.
+
+To use this planner for desktop tasks from the voice overlay, set `planner = "llm"`
+and `planner_vision = true` at the top of your configuration with a vision-capable brain.
+The latter sends screenshots during planning. Describe a goal in your own words. The
+planner can drag a visible title bar or another handle by a requested offset.
 
 Examples:
 

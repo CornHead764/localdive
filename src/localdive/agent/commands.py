@@ -47,7 +47,6 @@ ACTIONS = (
     "press",
     "scroll",
     "drag",
-    "move_window",
     "switch",
     "close",
     "minimize",
@@ -76,6 +75,7 @@ class Command:
     amount: int = 0
     to: str = ""
     seconds: float = 0.0
+    offset: tuple[int, int] | None = None
 
     def __str__(self) -> str:
         """The command in plain words. Only text that gets typed stands in quotes."""
@@ -110,9 +110,6 @@ class Command:
                 return f"scroll {self.direction}{amount}" + (f" in {name}" if name else "")
             case "drag":
                 return f"drag {name} to {self.to}"
-            case "move_window":
-                amount = f" by {self.amount} pixels" if self.amount else ""
-                return f"move {name + ' window' if name else 'the window'} {self.direction}{amount}"
             case "switch":
                 return f"switch to {name}"
             case "close" | "minimize":
@@ -127,7 +124,7 @@ class Command:
 
 
 _HIDDEN = "[-]"
-_STRAIGHT = str.maketrans("“”„‟«»‘’‚‛", '""""""\'\'\'\'')
+_STRAIGHT = str.maketrans("“”„‟«»‘’‚‛", "\"\"\"\"\"\"''''")
 _QUOTE = re.compile(r"\"([^\"]+)\"|(?<!\w)'(.+?)'(?!\w)|`([^`]+)`")
 _END = r"(?P<end>[\s.!?…]*)"
 _URL = re.compile(
@@ -163,8 +160,7 @@ class _Language:
     def __init__(self, code: str) -> None:
         self.code = code
         self.words = LANGUAGES[code]
-        extra = {"de": _GERMAN, "en": _ENGLISH}.get(code, ())
-        rules = _TURKISH if code == "tr" else (*extra, *_RULES)
+        rules = _TURKISH if code == "tr" else (*(_GERMAN if code == "de" else ()), *_RULES)
         self.rules = [
             (re.compile(pattern + _END), make)
             for rule, make in rules
@@ -243,7 +239,9 @@ class _Language:
             return first + rest
         return self.clause(text, before)
 
-    def clause(self, text: str, before: tuple[Command, bool] | None = None) -> list[Command] | None:
+    def clause(
+        self, text: str, before: tuple[Command, bool] | None = None
+    ) -> list[Command] | None:
         """The command of one clause. before is the command in front of it, for "then X"."""
         verb = re.match(r"\s*\S+(?: sie)?", fold(text))
         if verb and (filler := self.filler.match(fold(text), verb.end())):
@@ -616,19 +614,6 @@ def _drag(lang: _Language, part: Part) -> Made:
     return Command("drag", name, to=to) if name and to else None
 
 
-def _move_window(lang: _Language, part: Part) -> Made:
-    raw = part.get("window", "").strip()
-    name = lang.name(raw) if raw else ""
-    if name is None:
-        return None
-    direction = fold(part["direction"])
-    direction = {"top": "up", "bottom": "down"}.get(direction, direction)
-    amount = int(_number(part["number"])) if "number" in part else 0
-    if "number" in part and amount < 1:
-        return None
-    return Command("move_window", name, direction=direction, amount=amount)
-
-
 def _open(lang: _Language, part: Part) -> Made:
     raw = part["target"].strip() + part["end"].strip(" .!…")
     address = _URL.fullmatch(_without_case(raw, "dative") if lang.code == "tr" else raw)
@@ -717,19 +702,6 @@ _SHORTCUTS = (
     ("@T", _key_alone),
 )
 _HOW = r"(?: (?P<some>@some)| (?P<many>@many)| @N(?: (?:(?P<times>@times)|(?P<pages>@pages)))?)?"
-
-_MOVE_WINDOW = (
-    r"move (?:(?:the|this|that) )?(?:(?:current|active|front|focused) |(?P<window>.+?) )?window"
-)
-_WINDOW_DIRECTION = r"(?P<direction>left|right|up|down|top|bottom)"
-_ENGLISH = (
-    (
-        rf"{_MOVE_WINDOW} (?:to (?:the )?)?{_WINDOW_DIRECTION}"
-        r"(?:(?: by)? @N pixels?)?(?: of (?:the )?(?:screen|monitor))?",
-        _move_window,
-    ),
-    (rf"{_MOVE_WINDOW} @N pixels? (?:to (?:the )?)?{_WINDOW_DIRECTION}", _move_window),
-)
 
 # Languages with the verb in front. The first sentence that fits wins.
 _RULES: tuple[tuple[str, Command | Callable[[_Language, Part], Made]], ...] = (

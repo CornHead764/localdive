@@ -562,7 +562,11 @@ def _loop(runtime: Runtime, mode: str) -> AgentLoop | DecisionLoop:
     executor = _executor()
     hands = (runtime.screen, runtime.get_grounder(), runtime.get_actuator())
     if planner == "llm" and mode != "auto":
-        return AgentLoop(runtime.get_brain(), *hands, executor=executor, **common)
+        vision = runtime.config.get("planner_vision")
+        return AgentLoop(
+            runtime.get_brain(), *hands, executor=executor,
+            vision=vision if isinstance(vision, bool) else None, **common,
+        )
     return DecisionLoop(
         runtime.get_decider(),
         runtime.get_elements(),

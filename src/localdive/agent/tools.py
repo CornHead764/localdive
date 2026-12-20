@@ -62,12 +62,25 @@ TOOLS = [
     ),
     _schema(
         "drag",
-        "Drag one visible element to another.",
+        "Drag a visible item to another element or move it by a pixel offset. Use a visible "
+        "drag handle such as a title bar, slider thumb, selection or resize handle when present.",
         {
-            "from_target": {"type": "string"},
-            "to_target": {"type": "string"},
+            "from_target": {
+                "type": "string",
+                "description": "Describe the visible draggable surface to grab. For a window, "
+                "name its title bar and avoid title-bar buttons.",
+            },
+            "to_target": {"type": "string", "description": "Visible destination, or use offset."},
+            "offset": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[dx, dy] in screen pixels. Positive is right or down. "
+                "Provide either offset or to_target. For example, [-200, 0] moves left by 200.",
+            },
         },
-        ["from_target", "to_target"],
+        ["from_target"],
     ),
     _schema(
         "open",

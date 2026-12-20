@@ -43,7 +43,7 @@ from localdive.agent.scene import (
     desktop_box,
     dirty_box,
     distance,
-    holds,
+    drag_destination,
 )
 from localdive.agent.targets import (
     BACK,
@@ -369,23 +369,21 @@ class Executor:
     ) -> Scene | None:
         """Click a control, after making sure that the click lands in its window."""
         front = self.windows.target()
-        if (
-            scene.window is not None
-            and (
-                (
-                    button == "left"
-                    and spot.how == "eyes"
-                    and spot.element is None
-                    and self._opening is None
-                    and not self._approved
-                )
-                or front is None
-                or front.id != scene.window.id
-                or not front.focused
+        if scene.window is not None and (
+            (
+                button == "left"
+                and spot.how == "eyes"
+                and spot.element is None
+                and self._opening is None
+                and not self._approved
             )
-            and not self.windows.activate(scene.window)
-        ):
-            raise _unproven(f"I could not bring {title(scene.window)} to the front to click it.")
+            or front is None
+            or front.id != scene.window.id
+            or not front.focused
+        ) and not self.windows.activate(scene.window):
+            raise _unproven(
+                f"I could not bring {title(scene.window)} to the front to click it."
+            )
         top = self.finder.window_at(spot.place)
         if top is not None and scene.window is not None and not same_app(top, scene.window):
             self.windows.activate(scene.window)
@@ -774,84 +772,36 @@ class Executor:
         raise self.finder.missing(target, scene)
 
     def _do_drag(self, command: Command) -> StepResult:
-        scene, start = self.finder.find(command.target, self._look())
-        scene, end = self.finder.find(command.to, scene)
-        self._permit("press", scene, f"Drag {start.name} to {end.name}", end)
+        wording = "{}" if command.offset is None else (
+            "the center of the part you can grab and drag on {}, away from buttons and other "
+            "controls. If the target is a window title, use the draggable title bar itself"
+        )
+        scene, start = self.finder.find(command.target, self._look(), wording)
+        if command.offset is None:
+            scene, end = self.finder.find(command.to, scene)
+            movement = f"to {end.name}"
+        else:
+            dx, dy = command.offset
+            offsets = [
+                f"{abs(value)} pixels {negative if value < 0 else positive}"
+                for value, negative, positive in ((dx, "left", "right"), (dy, "up", "down"))
+                if value
+            ]
+            movement = " and ".join(offsets)
+            end = Spot(
+                drag_destination(scene.shot, start.place, command.offset),
+                movement,
+                "system",
+            )
+        self._permit("press", scene, f"Drag {start.name} {movement}", end)
         point = self._show(end, "Drag here")
         if self.policy.dry_run:
-            return StepResult(True, f"Would drag {start.name} to {end.name}.", how=start.how)
+            return StepResult(True, f"Would drag {start.name} {movement}.", how=start.how)
         after = self._effect(scene, lambda: self.hands.drag(start.place, end.place), start.place)
         if after is None:
-            raise _unproven(f"I dragged {start.name} to {end.name}, but nothing moved.")
-        done = f"Dragged {start.name} to {end.name}."
+            raise _unproven(f"I dragged {start.name} {movement}, but nothing moved.")
+        done = f"Dragged {start.name} {movement}."
         return StepResult(True, done, changed=True, how=start.how, point=point)
-
-    def _do_move_window(self, command: Command) -> StepResult:
-        scene = self._look(to_act=not self.policy.dry_run)
-        window = window_named(command.target, scene.windows) if command.target else scene.window
-        if window is not None and not holds(desktop_box(scene.shot), center(window.box)):
-            scene = self.finder.look_at(center(window.box))
-        name = (window.title or window.app) if window is not None else command.target
-        subject = f'the window titled "{name}"' if name else "the active foreground window"
-        query = (
-            f"the draggable title bar of {subject}, in the middle of its title, away from buttons "
-            "and tabs. If that window has no visible draggable title bar, report not found"
-        )
-        eyes = self.finder.eyes
-        anchor = self.stop.during(lambda: eyes.locate(scene.shot, query, window))
-        start = (anchor.x, anchor.y)
-        screen = desktop_box(scene.shot)
-        topmost = self.finder.window_at(start)
-        if (
-            not anchor.found
-            or not holds(screen, start)
-            or (
-                window is not None
-                and (
-                    not holds(window.box, start)
-                    or (topmost is not None and topmost.id != window.id)
-                )
-            )
-        ):
-            raise CommandFailed(
-                f"I could not find a draggable title bar for {subject}.",
-                "not_found",
-                "The requested window needs a visible title bar on the shared screen.",
-                "Bring it to the front and restore it from maximized or fullscreen if needed.",
-            )
-        direction = command.direction
-        axis = 0 if direction in {"left", "right"} else 1
-        sign = -1 if direction in {"left", "up"} else 1
-        span = screen[axis + 2]
-        wanted = command.amount or max(1, span // 5)
-        margin = min(24, span // 4)
-        edge = screen[axis] + (margin if sign < 0 else span - margin - 1)
-        shift = sign * max(0, min(wanted, sign * (edge - start[axis])))
-        if not shift:
-            return StepResult(True, "The title bar is already at that edge.", how="eyes")
-        destination = (start[0] + shift, start[1]) if axis == 0 else (start[0], start[1] + shift)
-        description = f"{subject} {direction} by {abs(shift)} pixels"
-        self._permit("press", scene, f"Move {description}", Spot(start, subject, "eyes"))
-        if self.policy.dry_run:
-            return StepResult(True, f"Would move {description}.", how="eyes")
-        after = self._effect(scene, lambda: self.hands.drag(start, destination), start)
-        verified = False
-        if after is not None:
-            if window is not None:
-                moved = next((item for item in after.windows if item.id == window.id), None)
-                verified = moved is not None and sign * (moved.box[axis] - window.box[axis]) > 0
-            else:
-                # The portal has no window list. Look for the same title bar in a fresh frame.
-                located = eyes.locate(after.shot, query)
-                tolerance = max(12, min(72, abs(shift) // 3))
-                verified = (
-                    located.found
-                    and max(abs(located.x - destination[0]), abs(located.y - destination[1]))
-                    <= tolerance
-                )
-        if not verified:
-            raise _unproven(f"I could not confirm that {subject} moved {direction}.")
-        return StepResult(True, f"Moved {subject} {direction}.", changed=True, how="eyes")
 
     def _do_open(self, command: Command) -> StepResult:
         """Use a control in the window, then a window that is open, then start the app."""
@@ -1079,13 +1029,14 @@ def _event(command: Command) -> tuple[str, dict[str, Any]]:
                 "amount": command.amount or 5, "to": command.to,
             }  # fmt: skip
         case "drag":
-            return "drag", {"from_target": target, "to_target": command.to}
-        case "move_window":
-            return command.action, {
-                "target": target,
-                "direction": command.direction,
-                "pixels": command.amount,
-            }
+            destination = (
+                {"to_target": command.to}
+                if command.offset is None
+                else {
+                    "offset": command.offset,
+                }
+            )
+            return "drag", {"from_target": target, **destination}
         case "open" | "goto":
             return "open", {"what": target}
         case "wait":

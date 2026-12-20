@@ -58,6 +58,15 @@ def desktop_box(shot: Shot) -> Box:
     return x, y, width, height
 
 
+def drag_destination(shot: Shot, start: Place, offset: Place) -> Place:
+    """Resolve a relative drag inside the screenshot, in the same units as the pointer."""
+    end = (start[0] + offset[0], start[1] + offset[1])
+    box = desktop_box(shot)
+    if not holds(box, start) or not holds(box, end):
+        raise ValueError("The drag must begin and end inside the visible display")
+    return end
+
+
 def control_at(place: Place, elements: tuple[Element, ...]) -> Element | None:
     """The innermost control at a place."""
     there = [element for element in elements if holds(element.box, place)]
